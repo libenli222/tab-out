@@ -26,6 +26,10 @@
 // All open tabs — populated by fetchOpenTabs()
 let openTabs = [];
 
+// Domain/custom-group keys that the user has starred. These are persisted in
+// chrome.storage.local so favorite groups stay pinned across browser restarts.
+let favoriteGroupKeys = new Set();
+
 /**
  * fetchOpenTabs()
  *
@@ -45,6 +49,9 @@ async function fetchOpenTabs() {
       title:    t.title,
       windowId: t.windowId,
       active:   t.active,
+      // Chrome updates this whenever the user activates the tab. It lets the
+      // dashboard follow the user's recent activity instead of tab creation order.
+      lastAccessed: Number(t.lastAccessed) || 0,
       // Flag Tab Out's own pages so we can detect duplicate new tabs
       isTabOut: t.url === newtabUrl || t.url === 'chrome://newtab/',
     }));
@@ -52,6 +59,28 @@ async function fetchOpenTabs() {
     // chrome.tabs API unavailable (shouldn't happen in an extension page)
     openTabs = [];
   }
+}
+
+/** Load starred group keys from local extension storage. */
+async function loadFavoriteGroups() {
+  try {
+    const { favoriteGroups = [] } = await chrome.storage.local.get('favoriteGroups');
+    favoriteGroupKeys = new Set(Array.isArray(favoriteGroups) ? favoriteGroups : []);
+  } catch {
+    favoriteGroupKeys = new Set();
+  }
+}
+
+/** Toggle a whole domain/custom group as a persistent favorite. */
+async function toggleFavoriteGroup(groupKey) {
+  if (!groupKey) return false;
+
+  const willBeFavorite = !favoriteGroupKeys.has(groupKey);
+  if (willBeFavorite) favoriteGroupKeys.add(groupKey);
+  else favoriteGroupKeys.delete(groupKey);
+
+  await chrome.storage.local.set({ favoriteGroups: [...favoriteGroupKeys] });
+  return willBeFavorite;
 }
 
 /**
@@ -769,7 +798,7 @@ function buildOverflowChips(hiddenTabs, urlCounts = {}) {
     try { domain = new URL(tab.url).hostname; } catch {}
     const faviconUrl = domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=16` : '';
     return `<div class="page-chip clickable${chipClass}" data-action="focus-tab" data-tab-url="${safeUrl}" title="${safeTitle}">
-      ${faviconUrl ? `<img class="chip-favicon" src="${faviconUrl}" alt="" onerror="this.style.display='none'">` : ''}
+      ${faviconUrl ? `<img class="chip-favicon" src="${faviconUrl}" alt="">` : ''}
       <span class="chip-text">${label}</span>${dupeTag}
       <div class="chip-actions">
         <button class="chip-action chip-save" data-action="defer-single-tab" data-tab-url="${safeUrl}" data-tab-title="${safeTitle}" title="Save for later">
@@ -804,7 +833,9 @@ function renderDomainCard(group) {
   const tabs      = group.tabs || [];
   const tabCount  = tabs.length;
   const isLanding = group.domain === '__landing-pages__';
+  const isFavorite = favoriteGroupKeys.has(group.domain);
   const stableId  = 'domain-' + group.domain.replace(/[^a-z0-9]/g, '-');
+  const encodedGroupKey = encodeURIComponent(group.domain);
 
   // Count duplicates (exact URL match)
   const urlCounts = {};
@@ -850,7 +881,7 @@ function renderDomainCard(group) {
     try { domain = new URL(tab.url).hostname; } catch {}
     const faviconUrl = domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=16` : '';
     return `<div class="page-chip clickable${chipClass}" data-action="focus-tab" data-tab-url="${safeUrl}" title="${safeTitle}">
-      ${faviconUrl ? `<img class="chip-favicon" src="${faviconUrl}" alt="" onerror="this.style.display='none'">` : ''}
+      ${faviconUrl ? `<img class="chip-favicon" src="${faviconUrl}" alt="">` : ''}
       <span class="chip-text">${label}</span>${dupeTag}
       <div class="chip-actions">
         <button class="chip-action chip-save" data-action="defer-single-tab" data-tab-url="${safeUrl}" data-tab-title="${safeTitle}" title="Save for later">
@@ -878,13 +909,17 @@ function renderDomainCard(group) {
   }
 
   return `
-    <div class="mission-card domain-card ${hasDupes ? 'has-amber-bar' : 'has-neutral-bar'}" data-domain-id="${stableId}">
+    <div class="mission-card domain-card ${hasDupes ? 'has-amber-bar' : 'has-neutral-bar'}${isFavorite ? ' is-favorite' : ''}" data-domain-id="${stableId}">
       <div class="status-bar"></div>
       <div class="mission-content">
         <div class="mission-top">
           <span class="mission-name">${isLanding ? 'Homepages' : (group.label || friendlyDomain(group.domain))}</span>
           ${tabBadge}
           ${dupeBadge}
+          <button class="group-favorite${isFavorite ? ' is-favorite' : ''}" data-action="toggle-group-favorite" data-group-key="${encodedGroupKey}" aria-pressed="${isFavorite}" title="${isFavorite ? 'Remove from favorites' : 'Keep this group at the top'}">
+            <span aria-hidden="true">${isFavorite ? '🌟' : '☆'}</span>
+            <span class="sr-only">${isFavorite ? 'Remove group from favorites' : 'Add group to favorites'}</span>
+          </button>
         </div>
         <div class="mission-pages">${pageChips}</div>
         <div class="actions">${actionsHtml}</div>
@@ -974,7 +1009,7 @@ function renderDeferredItem(item) {
       <input type="checkbox" class="deferred-checkbox" data-action="check-deferred" data-deferred-id="${item.id}">
       <div class="deferred-info">
         <a href="${item.url}" target="_blank" rel="noopener" class="deferred-title" title="${(item.title || '').replace(/"/g, '&quot;')}">
-          <img src="${faviconUrl}" alt="" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px" onerror="this.style.display='none'">${item.title || item.url}
+          <img class="deferred-favicon" src="${faviconUrl}" alt="">${item.title || item.url}
         </a>
         <div class="deferred-meta">
           <span>${domain}</span>
@@ -1028,6 +1063,7 @@ async function renderStaticDashboard() {
 
   // --- Fetch tabs ---
   await fetchOpenTabs();
+  await loadFavoriteGroups();
   const realTabs = getRealTabs();
 
   // --- Group tabs by domain ---
@@ -1122,24 +1158,21 @@ async function renderStaticDashboard() {
     groupMap['__landing-pages__'] = { domain: '__landing-pages__', tabs: landingTabs };
   }
 
-  // Sort: landing pages first, then domains from landing page sites, then by tab count
-  // Collect exact hostnames and suffix patterns for priority sorting
-  const landingHostnames = new Set(LANDING_PAGE_PATTERNS.map(p => p.hostname).filter(Boolean));
-  const landingSuffixes = LANDING_PAGE_PATTERNS.map(p => p.hostnameEndsWith).filter(Boolean);
-  function isLandingDomain(domain) {
-    if (landingHostnames.has(domain)) return true;
-    return landingSuffixes.some(s => domain.endsWith(s));
+  // Sort the tabs inside every card by recent access first. This also makes
+  // duplicate display keep the most recently used copy as its representative.
+  for (const group of Object.values(groupMap)) {
+    group.tabs.sort((a, b) => b.lastAccessed - a.lastAccessed);
+    group.mostRecentAccess = group.tabs[0]?.lastAccessed || 0;
   }
+
+  // Starred groups always come first. Within both the starred and regular
+  // sections, the group containing the most recently viewed tab comes first.
   domainGroups = Object.values(groupMap).sort((a, b) => {
-    const aIsLanding = a.domain === '__landing-pages__';
-    const bIsLanding = b.domain === '__landing-pages__';
-    if (aIsLanding !== bIsLanding) return aIsLanding ? -1 : 1;
+    const aIsFavorite = favoriteGroupKeys.has(a.domain);
+    const bIsFavorite = favoriteGroupKeys.has(b.domain);
+    if (aIsFavorite !== bIsFavorite) return aIsFavorite ? -1 : 1;
 
-    const aIsPriority = isLandingDomain(a.domain);
-    const bIsPriority = isLandingDomain(b.domain);
-    if (aIsPriority !== bIsPriority) return aIsPriority ? -1 : 1;
-
-    return b.tabs.length - a.tabs.length;
+    return b.mostRecentAccess - a.mostRecentAccess;
   });
 
   // --- Render domain cards ---
@@ -1172,6 +1205,17 @@ async function renderDashboard() {
   await renderStaticDashboard();
 }
 
+/** Replace the current Tab Out page with Chrome's real New Tab Page. */
+async function openNativeNewTab() {
+  const currentTab = await chrome.tabs.getCurrent();
+  const createProperties = { active: true };
+  if (Number.isInteger(currentTab?.windowId)) createProperties.windowId = currentTab.windowId;
+  if (Number.isInteger(currentTab?.index)) createProperties.index = currentTab.index;
+
+  await chrome.tabs.create(createProperties);
+  if (Number.isInteger(currentTab?.id)) await chrome.tabs.remove(currentTab.id);
+}
+
 
 /* ----------------------------------------------------------------
    EVENT HANDLERS — using event delegation
@@ -1180,6 +1224,15 @@ async function renderDashboard() {
    Think of it as one security guard watching the whole building
    instead of one per door.
    ---------------------------------------------------------------- */
+
+// Image error events do not bubble, so listen during the capture phase.
+// This replaces CSP-blocked inline onerror handlers on favicon images.
+document.addEventListener('error', (e) => {
+  const image = e.target;
+  if (image?.matches?.('.chip-favicon, .deferred-favicon')) {
+    image.style.display = 'none';
+  }
+}, true);
 
 document.addEventListener('click', async (e) => {
   // Walk up the DOM to find the nearest element with data-action
@@ -1203,6 +1256,36 @@ document.addEventListener('click', async (e) => {
   }
 
   const card = actionEl.closest('.mission-card');
+
+  // ---- Switch from Tab Out to Chrome's native new-tab page ----
+  if (action === 'open-native-new-tab') {
+    try {
+      await openNativeNewTab();
+    } catch (err) {
+      console.error('[tab-out] Failed to open Chrome new tab:', err);
+      showToast('Failed to switch new-tab mode');
+    }
+    return;
+  }
+
+  // ---- Star/unstar a whole domain group ----
+  if (action === 'toggle-group-favorite') {
+    e.stopPropagation();
+    let groupKey = '';
+    try { groupKey = decodeURIComponent(actionEl.dataset.groupKey || ''); }
+    catch { return; }
+    if (!groupKey) return;
+
+    try {
+      const isFavorite = await toggleFavoriteGroup(groupKey);
+      await renderStaticDashboard();
+      showToast(isFavorite ? 'Group added to favorites' : 'Group removed from favorites');
+    } catch (err) {
+      console.error('[tab-out] Failed to update favorites:', err);
+      showToast('Failed to update favorites');
+    }
+    return;
+  }
 
   // ---- Expand overflow chips ("+N more") ----
   if (action === 'expand-chips') {

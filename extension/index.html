@@ -26,6 +26,14 @@
       <!-- "Friday, April 4, 2026" — written by getDateDisplay() in app.js -->
       <div class="date" id="dateDisplay"></div>
     </div>
+    <button class="mode-switch" data-action="open-native-new-tab" title="Switch to Chrome's default new tab page">
+      <span class="mode-switch-badge">A/B</span>
+      <span class="mode-switch-icon" aria-hidden="true">⇄</span>
+      <span class="mode-switch-copy">
+        <strong>Chrome 新标签页</strong>
+        <small>切换到原生收藏与快捷入口</small>
+      </span>
+    </button>
   </header>
 
   <!-- ================================================================
@@ -125,11 +133,8 @@
   <span id="toastText"></span>
 </div>
 
-<!-- Personal config (gitignored) — defines LOCAL_LANDING_PAGE_PATTERNS etc. -->
-<!-- If the file doesn't exist, that's fine — app.js uses sensible defaults. -->
-<script src="config.local.js" onerror="/* no personal config, that's fine */"></script>
-
-<!-- Main dashboard logic — loads last so the DOM is ready -->
-<script src="app.js"></script>
+<!-- Loads the optional personal config, then the dashboard app. -->
+<!-- The external loader keeps all event handling Manifest V3 CSP-compliant. -->
+<script src="config-loader.js"></script>
 </body>
 </html>

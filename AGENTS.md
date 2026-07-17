@@ -8,7 +8,7 @@ You're installing **Tab Out** for the user. Your job is not just to set it up --
 
 Before doing anything technical, tell the user what they're about to get:
 
-> **Tab Out** replaces your new tab page with a clean dashboard of everything you have open, grouped by domain.
+> **Tab Out** gives you an on-demand dashboard of everything you have open, grouped by domain, while keeping Chrome's native new tab page and shortcuts available.
 >
 > Here's what makes it great:
 > - **See all your open tabs at a glance** grouped by domain on a grid
@@ -17,6 +17,7 @@ Before doing anything technical, tell the user what they're about to get:
 > - **Duplicate detection** flags when you have the same page open twice
 > - **Click any tab title to jump to it** even across different Chrome windows
 > - **Save for later** bookmark individual tabs to a checklist before closing them
+> - **A/B mode switch** jumps between Tab Out and Chrome's native new tab page
 > - **100% local** no server, no accounts, no data sent anywhere
 >
 > It's just a Chrome extension. Setup takes about 1 minute.
@@ -62,6 +63,8 @@ open "chrome://extensions"
 >
 > You should see "Tab Out" appear in your extensions list.
 
+Pin Tab Out from Chrome's extensions menu so its toolbar icon is always one click away.
+
 **Also**, open the file browser directly to the extension folder as a fallback:
 - macOS: `open extension/`
 - Linux: `xdg-open extension/`
@@ -73,7 +76,7 @@ open "chrome://extensions"
 
 Once the extension is loaded:
 
-> You're all set! Open a **new tab** and you'll see Tab Out.
+> You're all set! A normal **new tab** still shows Chrome's native page. Click the pinned **Tab Out toolbar icon** to open the dashboard.
 >
 > Here's how it works:
 > 1. **Your open tabs are grouped by domain** in a grid layout.
@@ -83,6 +86,7 @@ Once the extension is loaded:
 > 5. **Click "Close all N tabs"** on a group to close the whole thing.
 > 6. **Duplicate tabs** are flagged with an amber "(2x)" badge. Click "Close duplicates" to keep one copy.
 > 7. **Save a tab for later** by clicking the bookmark icon before closing it. Saved tabs appear in the sidebar.
+> 8. **Click the A/B button** in the top-right to return to Chrome's native new tab page and shortcuts.
 >
 > That's it! No server to run, no config files. Everything works right away.
 
@@ -91,6 +95,7 @@ Once the extension is loaded:
 ## Key Facts
 
 - Tab Out is a pure Chrome extension. No server, no Node.js, no npm.
+- Chrome's native new tab page remains the default; the toolbar icon opens Tab Out on demand.
 - Saved tabs are stored in `chrome.storage.local` (persists across sessions).
 - 100% local. No data is sent to any external service.
 - To update: `cd tab-out && git pull`, then reload the extension in `chrome://extensions`.
