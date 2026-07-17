@@ -81,6 +81,87 @@ header {
   text-transform: uppercase;
 }
 
+/* ---- Prominent A/B mode switch ---- */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 16px 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #4285f4, #2867cf);
+  color: white;
+  box-shadow: 0 8px 24px rgba(66, 133, 244, 0.24);
+  cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  text-align: left;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.mode-switch:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(66, 133, 244, 0.32);
+  filter: brightness(1.04);
+}
+
+.mode-switch:focus-visible {
+  outline: 3px solid rgba(66, 133, 244, 0.28);
+  outline-offset: 3px;
+}
+
+.mode-switch-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  flex-shrink: 0;
+}
+
+.mode-switch-icon {
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 300;
+}
+
+.mode-switch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mode-switch-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mode-switch-copy small {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  header {
+    gap: 20px;
+  }
+
+  .mode-switch-copy small {
+    display: none;
+  }
+
+  .mode-switch {
+    padding-right: 12px;
+  }
+}
+
 /* ---- Tab cleanup banner ---- */
 .tab-cleanup-banner {
   background: linear-gradient(135deg, rgba(200, 113, 58, 0.04), rgba(200, 113, 58, 0.09));

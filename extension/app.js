@@ -1205,6 +1205,17 @@ async function renderDashboard() {
   await renderStaticDashboard();
 }
 
+/** Replace the current Tab Out page with Chrome's real New Tab Page. */
+async function openNativeNewTab() {
+  const currentTab = await chrome.tabs.getCurrent();
+  const createProperties = { active: true };
+  if (Number.isInteger(currentTab?.windowId)) createProperties.windowId = currentTab.windowId;
+  if (Number.isInteger(currentTab?.index)) createProperties.index = currentTab.index;
+
+  await chrome.tabs.create(createProperties);
+  if (Number.isInteger(currentTab?.id)) await chrome.tabs.remove(currentTab.id);
+}
+
 
 /* ----------------------------------------------------------------
    EVENT HANDLERS — using event delegation
@@ -1245,6 +1256,17 @@ document.addEventListener('click', async (e) => {
   }
 
   const card = actionEl.closest('.mission-card');
+
+  // ---- Switch from Tab Out to Chrome's native new-tab page ----
+  if (action === 'open-native-new-tab') {
+    try {
+      await openNativeNewTab();
+    } catch (err) {
+      console.error('[tab-out] Failed to open Chrome new tab:', err);
+      showToast('Failed to switch new-tab mode');
+    }
+    return;
+  }
 
   // ---- Star/unstar a whole domain group ----
   if (action === 'toggle-group-favorite') {

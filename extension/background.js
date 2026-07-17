@@ -2,7 +2,7 @@
  * background.js — Service Worker for Badge Updates
  *
  * Chrome's "always-on" background script for Tab Out.
- * Its only job: keep the toolbar badge showing the current open tab count.
+ * It keeps the toolbar badge updated and powers the native/Tab Out switch.
  *
  * Since we no longer have a server, we query chrome.tabs directly.
  * The badge counts real web tabs (skipping chrome:// and extension pages).
@@ -59,6 +59,51 @@ async function updateBadge() {
     chrome.action.setBadgeText({ text: '' });
   }
 }
+
+// ─── A/B new-tab mode switch ─────────────────────────────────────────────────
+
+const TAB_OUT_URL = chrome.runtime.getURL('index.html');
+
+function isNativeNewTab(url = '') {
+  return (
+    url === 'chrome://newtab/' ||
+    url === 'chrome://new-tab-page/' ||
+    url.startsWith('chrome://new-tab-page?')
+  );
+}
+
+/** Replace a Tab Out tab with a real Chrome new tab. */
+async function replaceWithNativeNewTab(tab) {
+  const createProperties = { active: true };
+  if (Number.isInteger(tab?.windowId)) createProperties.windowId = tab.windowId;
+  if (Number.isInteger(tab?.index)) createProperties.index = tab.index;
+
+  // Omitting url makes Chrome create its native New Tab Page. The manifest no
+  // longer overrides it, so bookmarks and Chrome's default content remain.
+  await chrome.tabs.create(createProperties);
+  if (Number.isInteger(tab?.id)) await chrome.tabs.remove(tab.id);
+}
+
+chrome.action.onClicked.addListener(async (tab) => {
+  try {
+    const url = tab?.url || '';
+
+    if (url === TAB_OUT_URL) {
+      await replaceWithNativeNewTab(tab);
+      return;
+    }
+
+    if (isNativeNewTab(url) && Number.isInteger(tab?.id)) {
+      await chrome.tabs.update(tab.id, { url: TAB_OUT_URL });
+      return;
+    }
+
+    // Never replace a page the user is reading.
+    await chrome.tabs.create({ url: TAB_OUT_URL, active: true });
+  } catch (error) {
+    console.warn('[tab-out] Could not switch new-tab mode:', error);
+  }
+});
 
 // ─── Event listeners ──────────────────────────────────────────────────────────
 
