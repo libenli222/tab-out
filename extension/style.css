@@ -429,6 +429,13 @@ header {
   border-radius: 2px;
 }
 
+.deferred-favicon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
 /* Title text — wraps naturally, no truncation */
 .chip-text {
   flex: 1;
